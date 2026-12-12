@@ -111,3 +111,31 @@ async fn firmware_upload_posts_multipart() {
     assert_eq!(up.hits_async().await, 1);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn firmware_download_uses_preset_bios_dir() {
+    let server = MockServer::start();
+    let bytes = b"0123456789";
+    let md5 = format!("{:x}", md5::compute(bytes));
+    let _list = server.mock(|when, then| {
+        when.method(GET).path("/api/firmware");
+        then.status(200)
+            .header("content-type", "application/json")
+            .body(BODY.replace("MD5", &md5));
+    });
+    let _content = server.mock(|when, then| {
+        when.method(GET)
+            .path("/api/firmware/3/content/scph5501.bin");
+        then.status(200).body(bytes);
+    });
+    let root = tmp("preset");
+    cmd(&server)
+        .args(["firmware", "download", "--preset", "emudeck", "--root"])
+        .arg(&root)
+        .assert()
+        .success();
+    assert_eq!(
+        std::fs::read(root.join("bios/scph5501.bin")).unwrap(),
+        bytes
+    );
+}

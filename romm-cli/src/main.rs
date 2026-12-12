@@ -177,6 +177,7 @@ fn command_requires_config(command: &Commands) -> bool {
         | Commands::Scan(_)
         | Commands::Sync(_)
         | Commands::Saves(_)
+        | Commands::Firmware(_)
         | Commands::Collections(_) => true,
         Commands::Cache(_)
         | Commands::Auth(_)

@@ -149,6 +149,20 @@ romm-cli saves download 9 --output ./game.sav [--overwrite]
 romm-cli saves upload --rom-id 42 ./save.srm --emulator retroarch
 ```
 
+### Firmware / BIOS (`firmware`, alias `bios`)
+
+Verified against RomM 5.5.2 (`GET /api/firmware`, `GET /api/firmware/{id}/content/{file_name}`, `POST /api/firmware?platform_id=`).
+
+```bash
+romm-cli firmware list [--platform-id 12] [--json]
+romm-cli firmware download [--platform-id 12] [--id 3] [--dir ~/Emulation/bios] [--platform-dirs] [--overwrite]
+romm-cli firmware upload --platform-id 12 ./scph5501.bin
+```
+
+- BIOS directory, first match wins: `--dir`, env `ROMM_BIOS_DIR`, `{download_dir}/bios`. Files are written flat (`<dir>/<file_name>`); `--platform-dirs` uses `<dir>/<platform fs_slug>/<file_name>`. Server file names are sanitized and cannot escape the directory.
+- A local file with the server's size and MD5 is left untouched; a differing file is kept unless `--overwrite`; firmware reported `missing_from_fs` is skipped.
+- The MD5 is verified after download; on mismatch the file is removed and the command fails.
+
 ### Collections (`collections`)
 
 List and manage library collections:

@@ -17,6 +17,9 @@ pub use user::CurrentUser;
 pub struct Firmware {
     /// Unique identifier for the firmware.
     pub id: u64,
+    /// Platform the firmware belongs to (absent in older server payloads).
+    #[serde(default)]
+    pub platform_id: u64,
     /// Original file name of the firmware.
     pub file_name: String,
     /// File name without RomM tags.

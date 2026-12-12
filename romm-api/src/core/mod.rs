@@ -7,6 +7,7 @@ pub mod cache;
 pub mod collections;
 pub mod download;
 pub mod extras;
+pub mod firmware;
 pub mod interrupt;
 pub mod library_scan;
 pub mod metadata;

@@ -17,6 +17,7 @@ pub mod collections;
 pub mod completions;
 pub mod config;
 pub mod download;
+pub mod firmware;
 pub mod init;
 pub mod library_scan;
 pub mod metadata;
@@ -110,6 +111,9 @@ pub enum Commands {
     Config(config::ConfigCommand),
     /// List, download, and upload game saves.
     Saves(saves::SavesCommand),
+    /// List, download (BIOS placement), and upload firmware files.
+    #[command(visible_alias = "bios")]
+    Firmware(firmware::FirmwareCommand),
     /// List and manage collections.
     Collections(collections::CollectionsCommand),
     /// Check for and install application updates.

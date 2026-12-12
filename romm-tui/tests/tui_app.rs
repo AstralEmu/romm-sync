@@ -430,6 +430,7 @@ async fn game_detail_download_skips_when_rom_already_exists_in_console_folder() 
         file_path: "/1.zip".into(),
         file_size_bytes: 8,
         category: None,
+        md5_hash: None,
     }];
     let items = vec![rom];
     let rom_list = RomList {

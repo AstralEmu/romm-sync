@@ -21,7 +21,9 @@ pub mod firmware;
 pub mod init;
 pub mod library_scan;
 pub mod metadata;
+pub mod periodic;
 pub mod platforms;
+pub mod preset;
 pub mod print;
 pub mod roms;
 pub mod saves;
@@ -90,6 +92,10 @@ pub enum Commands {
     /// Low-level access to any RomM API endpoint.
     #[command(visible_alias = "call")]
     Api(api::ApiCommand),
+    /// Run ROM, BIOS and save sync once (for a timer or cron job).
+    Periodic(periodic::PeriodicCommand),
+    /// Emulator layout presets and save manifest generation.
+    Preset(preset::PresetCommand),
     /// Manage gaming platforms.
     #[command(visible_aliases = ["platform", "p", "plats"])]
     Platforms(platforms::PlatformsCommand),

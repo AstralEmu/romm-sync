@@ -505,6 +505,7 @@ mod tests {
                 file_path: "/patch-q.nsp".into(),
                 file_size_bytes: 10,
                 category: Some(RomFileCategory::Update),
+                md5_hash: None,
             },
             RomFile {
                 id: 11,
@@ -513,6 +514,7 @@ mod tests {
                 file_path: "/patch-c.nsp".into(),
                 file_size_bytes: 11,
                 category: Some(RomFileCategory::Update),
+                md5_hash: None,
             },
         ];
 
@@ -572,6 +574,7 @@ mod tests {
                 file_path: "/base.nsp".into(),
                 file_size_bytes: 10,
                 category: Some(RomFileCategory::Game),
+                md5_hash: None,
             },
             RomFile {
                 id: 11,
@@ -580,6 +583,7 @@ mod tests {
                 file_path: "/upd.nsp".into(),
                 file_size_bytes: 10,
                 category: Some(RomFileCategory::Update),
+                md5_hash: None,
             },
         ];
         let targets =
@@ -604,6 +608,7 @@ mod tests {
                 file_path: "/upd.nsp".into(),
                 file_size_bytes: 10,
                 category: None,
+                md5_hash: None,
             },
             RomFile {
                 id: 11,
@@ -612,6 +617,7 @@ mod tests {
                 file_path: "/dlc.nsp".into(),
                 file_size_bytes: 10,
                 category: None,
+                md5_hash: None,
             },
             RomFile {
                 id: 12,
@@ -620,6 +626,7 @@ mod tests {
                 file_path: "/base.nsp".into(),
                 file_size_bytes: 10,
                 category: None,
+                md5_hash: None,
             },
         ];
         assert!(has_update_or_dlc_extras(&rom, &[]));
@@ -661,6 +668,7 @@ mod tests {
             file_path: "/upd.nsp".into(),
             file_size_bytes: 10,
             category: Some(RomFileCategory::Update),
+            md5_hash: None,
         }];
         let related = Rom {
             id: 2,

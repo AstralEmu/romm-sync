@@ -8,6 +8,7 @@ use clap::{Args, Subcommand};
 use serde::Serialize;
 
 use crate::cli_presentation::CliPresentation;
+use crate::commands::preset::{resolve_preset, resolve_root};
 use crate::commands::OutputFormat;
 use romm_api::client::RommClient;
 use romm_api::config::load_config;
@@ -53,6 +54,12 @@ pub enum FirmwareAction {
         /// BIOS directory (default: `ROMM_BIOS_DIR`, else `{download_dir}/bios`).
         #[arg(long)]
         dir: Option<PathBuf>,
+        /// Use the BIOS directory of a preset (see `romm-cli preset list`) when --dir is absent.
+        #[arg(long)]
+        preset: Option<String>,
+        /// Preset root (default: `ROMM_PRESET_ROOT`, then autodetection).
+        #[arg(long, requires = "preset")]
+        root: Option<PathBuf>,
         /// Place each file in a `<platform fs_slug>` subdirectory.
         #[arg(long)]
         platform_dirs: bool,
@@ -110,11 +117,21 @@ pub async fn handle(
             platform_id,
             id,
             dir,
+            preset,
+            root,
             platform_dirs,
             overwrite,
         } => {
             let cfg = load_config().map_err(|e| anyhow!("{e}"))?;
-            let bios_dir = resolve_bios_dir(dir.as_deref(), &cfg.download_dir);
+            let preset_dir = match (&dir, preset.as_deref()) {
+                (None, Some(name)) => {
+                    let p = resolve_preset(name)?;
+                    Some(p.bios_dir(&resolve_root(p, root.as_deref())?))
+                }
+                _ => None,
+            };
+            let bios_dir =
+                resolve_bios_dir(dir.as_deref().or(preset_dir.as_deref()), &cfg.download_dir);
             let mut rows = list_firmware(client, platform_id).await?;
             if let Some(id) = id {
                 rows.retain(|f| f.id == id);

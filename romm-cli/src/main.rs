@@ -178,6 +178,8 @@ fn command_requires_config(command: &Commands) -> bool {
         | Commands::Sync(_)
         | Commands::Saves(_)
         | Commands::Firmware(_)
+        | Commands::Periodic(_)
+        | Commands::Preset(_)
         | Commands::Collections(_) => true,
         Commands::Cache(_)
         | Commands::Auth(_)

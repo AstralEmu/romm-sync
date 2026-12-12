@@ -485,6 +485,7 @@ async fn base_target_prepare_skips_exact_size_file() {
         file_path: "/base.nsp".into(),
         file_size_bytes: 4,
         category: Some(crate::types::RomFileCategory::Game),
+        md5_hash: None,
     }];
     let target = build_base_rom_file_targets(&rom, &RomsLayoutConfig::default(), base.as_path())
         .unwrap()
@@ -517,6 +518,7 @@ async fn base_target_prepare_removes_oversized_file() {
         file_path: "/base.nsp".into(),
         file_size_bytes: 4,
         category: Some(crate::types::RomFileCategory::Game),
+        md5_hash: None,
     }];
     let target = build_base_rom_file_targets(&rom, &RomsLayoutConfig::default(), base.as_path())
         .unwrap()

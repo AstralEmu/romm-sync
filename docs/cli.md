@@ -163,6 +163,71 @@ romm-cli firmware upload --platform-id 12 ./scph5501.bin
 - A local file with the server's size and MD5 is left untouched; a differing file is kept unless `--overwrite`; firmware reported `missing_from_fs` is skipped.
 - The MD5 is verified after download; on mismatch the file is removed and the command fails.
 
+### Presets (`preset`)
+
+A preset names a ROM, BIOS and save layout so you do not spell out every path. Embedded: `emudeck` (`Emulation/{roms,bios,saves}`, layout taken from the EmuDeck save-management docs).
+
+```bash
+romm-cli preset list
+romm-cli preset show emudeck                  # resolved roms/bios/save dirs
+romm-cli preset manifest emudeck --out saves.json
+romm-cli firmware download --preset emudeck   # BIOS into Emulation/bios
+```
+
+The preset root is `--root`, else `ROMM_PRESET_ROOT`, else the first existing of `~/Emulation` and `/run/media/$USER/*/Emulation` (SD card).
+
+`preset manifest` scans the emulator save folders (RetroArch, DuckStation, mGBA, melonDS, PCSX2, RMG: plain save files only), matches each file to a RomM ROM by normalized name (save file stem against the ROM file name, tags such as `(USA)` ignored, restricted to the emulator's platforms), and writes a `sync` manifest. Files with no or several candidate ROMs are listed on stderr and left out. Matching is by name only: a save file does not share a hash with its ROM, so hash matching is not implemented.
+
+Not covered yet: directory-based or storage-based saves (Dolphin, PPSSPP, RPCS3, Yuzu, Ryujinx, Cemu, Xenia, Vita3K).
+
+#### Extending presets (Proton prefixes: design only, not implemented)
+
+Presets are plain data in `romm-api/src/core/presets.rs` (`PRESETS`). A Proton/Wine layout needs two additions, deliberately not built yet:
+
+- a per-game root: saves live under `<steam library>/steamapps/compatdata/<appid>/pfx/drive_c/users/steamuser/...`, so the root becomes a set of prefixes discovered from the Steam library folders, and each save rule gets a path template relative to the prefix;
+- a game identity step: the Steam app ID (or folder name) has to be mapped to a RomM ROM through a user-maintained mapping file, since there is no file-name match to rely on.
+
+### Periodic sync (`periodic`)
+
+One-shot command for a timer: syncs ROMs, BIOS and saves, each step independently; the exit status is non-zero if any step failed.
+
+```bash
+romm-cli periodic --preset emudeck --device-id <device-id>
+romm-cli periodic --roms-dir /srv/romm/library/roms --no-saves
+```
+
+- ROMs go to `<roms-dir>/<platform fs_slug>/<file>` (override per platform with `ROMM_ROMS_PLATFORM_DIR_<id>`). That is the RomM library layout, so `--roms-dir` may point at the RomM `library/roms` folder: a file is downloaded only when it is absent or its size (and MD5, when the server reports one) differs; downloads use a `.romm-part` file renamed after a size check. Multi-file ROMs are skipped and counted.
+- BIOS: same rules as `firmware download` (existing differing files are kept).
+- Saves: manifest from `--manifest` or generated from `--preset`; `--conflict` defaults to `skip` (unattended). Saves the server has newer are written to the save download dir (`--save-download-dir`, else the configured save dir), not over the emulator file.
+
+Sample systemd user units (`~/.config/systemd/user/`):
+
+```ini
+# romm-sync.service
+[Unit]
+Description=RomM sync (ROMs, BIOS, saves)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.cargo/bin/romm-cli periodic --preset emudeck
+
+# romm-sync.timer
+[Unit]
+Description=Run the RomM sync every 30 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+Enable with `systemctl --user enable --now romm-sync.timer`. Adjust `ExecStart` to where `romm-cli` is installed; credentials come from the normal configuration.
+
 ### Collections (`collections`)
 
 List and manage library collections:

@@ -148,6 +148,9 @@ pub struct RomFile {
     pub file_size_bytes: u64,
     #[serde(default)]
     pub category: Option<RomFileCategory>,
+    /// MD5 of the file as computed by the server, when known.
+    #[serde(default)]
+    pub md5_hash: Option<String>,
 }
 
 /// Represents a single ROM file and its associated metadata.

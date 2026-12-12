@@ -2,8 +2,8 @@ use crate::cli_presentation::CliPresentation;
 use romm_api::error::{from_anyhow, RommError};
 
 use crate::commands::{
-    api, auth, cache, collections, config, download, firmware, platforms, roms, saves, scan, sync,
-    Commands,
+    api, auth, cache, collections, config, download, firmware, periodic, platforms, preset, roms,
+    saves, scan, sync, Commands,
 };
 use romm_api::client::RommClient;
 use romm_api::core::interrupt::InterruptContext;
@@ -61,6 +61,14 @@ pub async fn run(
         Commands::Saves(cmd) => {
             let presentation = CliPresentation::from_cli(global_json, cmd.json, verbose);
             map_anyhow(saves::handle(cmd, client, presentation).await)
+        }
+        Commands::Periodic(cmd) => {
+            let presentation = CliPresentation::from_cli(global_json, cmd.json, verbose);
+            map_anyhow(periodic::handle(cmd, client, presentation).await)
+        }
+        Commands::Preset(cmd) => {
+            let presentation = CliPresentation::from_cli(global_json, cmd.json, verbose);
+            map_anyhow(preset::handle(cmd, client, presentation).await)
         }
         Commands::Firmware(cmd) => {
             let presentation = CliPresentation::from_cli(global_json, cmd.json, verbose);

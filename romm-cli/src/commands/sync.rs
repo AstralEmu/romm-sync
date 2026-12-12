@@ -167,13 +167,16 @@ struct SyncManifest {
     saves: Vec<ManifestSave>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-struct ManifestSave {
-    rom_id: u64,
-    path: PathBuf,
-    file_name: Option<String>,
-    slot: Option<String>,
-    emulator: Option<String>,
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub(crate) struct ManifestSave {
+    pub(crate) rom_id: u64,
+    pub(crate) path: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) file_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) slot: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) emulator: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -190,7 +193,7 @@ struct ClientSaveState {
 }
 
 #[derive(Debug, Clone)]
-struct PreparedSave {
+pub(crate) struct PreparedSave {
     path: PathBuf,
     client: ClientSaveState,
 }
@@ -256,14 +259,23 @@ fn reserve_download_target(
     unreachable!("unbounded search for save download target should always find a free filename")
 }
 
-#[derive(Debug, Clone, Copy, Default)]
-struct RunCounts {
-    uploaded: u64,
-    downloaded: u64,
-    no_op: u64,
-    conflicts_skipped: u64,
-    completed: u64,
-    failed: u64,
+#[derive(Debug, Clone, Copy, Default, Serialize)]
+pub(crate) struct RunCounts {
+    pub(crate) uploaded: u64,
+    pub(crate) downloaded: u64,
+    pub(crate) no_op: u64,
+    pub(crate) conflicts_skipped: u64,
+    pub(crate) completed: u64,
+    pub(crate) failed: u64,
+}
+
+/// Outcome of one executed sync session.
+pub(crate) struct RunSummary {
+    pub(crate) session_id: u64,
+    negotiate: serde_json::Value,
+    completion: serde_json::Value,
+    pub(crate) counts: RunCounts,
+    pub(crate) hard_conflict: bool,
 }
 
 pub async fn handle(
@@ -286,7 +298,7 @@ pub async fn handle(
     }
 }
 
-async fn preflight_save_sync_compatibility(
+pub(crate) async fn preflight_save_sync_compatibility(
     client: &RommClient,
     format: OutputFormat,
 ) -> Result<()> {
@@ -400,9 +412,6 @@ async fn handle_plan(args: SyncPlanArgs, client: &RommClient, format: OutputForm
 
 async fn handle_run(args: SyncRunArgs, client: &RommClient, format: OutputFormat) -> Result<()> {
     let prepared = load_manifest_and_prepare(&args.manifest)?;
-    let prepared_by_key = prepared_by_key(&prepared)?;
-    let negotiate = negotiate(client, &args.device_id, &prepared).await?;
-
     let download_base = match args.download_dir {
         Some(dir) => dir,
         None => args
@@ -411,6 +420,28 @@ async fn handle_run(args: SyncRunArgs, client: &RommClient, format: OutputFormat
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from(".")),
     };
+    let summary = run_prepared(
+        client,
+        &args.device_id,
+        &prepared,
+        download_base,
+        args.conflict,
+    )
+    .await?;
+    report_run(format, &summary)
+}
+
+/// Negotiate and execute one sync session for already prepared saves.
+pub(crate) async fn run_prepared(
+    client: &RommClient,
+    device_id: &str,
+    prepared: &[PreparedSave],
+    download_base: PathBuf,
+    conflict: ConflictPolicy,
+) -> Result<RunSummary> {
+    let prepared_by_key = prepared_by_key(prepared)?;
+    let negotiate = negotiate(client, device_id, prepared).await?;
+
     std::fs::create_dir_all(&download_base).with_context(|| {
         format!(
             "failed to create download directory {}",
@@ -436,7 +467,7 @@ async fn handle_run(args: SyncRunArgs, client: &RommClient, format: OutputFormat
                 let options = SaveUploadOptions {
                     emulator: local.client.emulator.as_deref(),
                     slot: local.client.slot.as_deref(),
-                    device_id: Some(args.device_id.as_str()),
+                    device_id: Some(device_id),
                     session_id: Some(negotiate.session_id),
                     overwrite: false,
                 };
@@ -481,7 +512,7 @@ async fn handle_run(args: SyncRunArgs, client: &RommClient, format: OutputFormat
                     client,
                     save_id,
                     &target,
-                    Some(args.device_id.as_str()),
+                    Some(device_id),
                     Some(negotiate.session_id),
                 )
                 .await
@@ -499,7 +530,7 @@ async fn handle_run(args: SyncRunArgs, client: &RommClient, format: OutputFormat
             "no_op" => {
                 counts.no_op += 1;
             }
-            "conflict" => match args.conflict {
+            "conflict" => match conflict {
                 ConflictPolicy::Skip => {
                     counts.conflicts_skipped += 1;
                 }
@@ -532,24 +563,29 @@ async fn handle_run(args: SyncRunArgs, client: &RommClient, format: OutputFormat
         })
         .await?;
 
+    Ok(RunSummary {
+        session_id: completion.session.id,
+        negotiate: serde_json::to_value(&negotiate)?,
+        completion: serde_json::to_value(&completion)?,
+        counts,
+        hard_conflict,
+    })
+}
+
+/// Print a session summary and fail when any operation failed.
+fn report_run(format: OutputFormat, summary: &RunSummary) -> Result<()> {
+    let counts = &summary.counts;
     if matches!(format, OutputFormat::Json) {
         let out = json!({
-            "negotiate": negotiate,
-            "counts": {
-                "uploaded": counts.uploaded,
-                "downloaded": counts.downloaded,
-                "no_op": counts.no_op,
-                "conflicts_skipped": counts.conflicts_skipped,
-                "completed": counts.completed,
-                "failed": counts.failed
-            },
-            "completion": completion
+            "negotiate": summary.negotiate,
+            "counts": counts,
+            "completion": summary.completion
         });
         println!("{}", serde_json::to_string_pretty(&out)?);
     } else {
         println!(
             "session={} uploaded={} downloaded={} no_op={} conflicts_skipped={} completed={} failed={}",
-            completion.session.id,
+            summary.session_id,
             counts.uploaded,
             counts.downloaded,
             counts.no_op,
@@ -558,15 +594,13 @@ async fn handle_run(args: SyncRunArgs, client: &RommClient, format: OutputFormat
             counts.failed
         );
     }
-
-    if hard_conflict || counts.failed > 0 {
+    if summary.hard_conflict || counts.failed > 0 {
         anyhow::bail!(
             "sync completed with {} failed operation(s); session {} marked complete",
             counts.failed,
-            completion.session.id
+            summary.session_id
         );
     }
-
     Ok(())
 }
 
@@ -637,9 +671,13 @@ fn load_manifest_and_prepare(manifest_path: &Path) -> Result<Vec<PreparedSave>> 
         .parent()
         .map(Path::to_path_buf)
         .unwrap_or_else(|| PathBuf::from("."));
+    prepare_saves(manifest.saves, &base_dir)
+}
 
+/// Hash and stat manifest rows; relative paths resolve against `base_dir`.
+pub(crate) fn prepare_saves(rows: Vec<ManifestSave>, base_dir: &Path) -> Result<Vec<PreparedSave>> {
     let mut out = Vec::new();
-    for row in manifest.saves {
+    for row in rows {
         let path = if row.path.is_absolute() {
             row.path.clone()
         } else {

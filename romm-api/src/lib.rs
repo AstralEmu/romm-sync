@@ -33,6 +33,8 @@ pub mod endpoints;
 pub mod error;
 /// Redaction helpers for tracing output (no secrets in logs).
 pub mod log_redact;
+/// HTTP client construction and TLS trust roots.
+pub mod tls;
 pub use error::exit;
 /// Feature compatibility helpers based on OpenAPI endpoint availability.
 pub mod feature_compat;

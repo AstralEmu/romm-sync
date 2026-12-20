@@ -19,6 +19,15 @@ cargo install romm-cli
 
 For the interactive terminal UI, install the separate [`romm-tui`](tui.md) crate.
 
+### Android (Termux)
+
+`cargo build --release --target aarch64-linux-android -p romm-cli` with the Android NDK linker (releases ship it as `android-aarch64`), then copy the binary into Termux.
+
+- TLS roots come from `SSL_CERT_FILE` when set, else `$PREFIX/etc/tls/cert.pem`, else the Android system store. For a private CA, point `SSL_CERT_FILE` at a bundle containing it.
+- There is no OS keyring: secrets are written in clear text to `config.json` inside the Termux app sandbox.
+- Run `termux-setup-storage` once so shared storage is readable. Presets look in the Termux home, then `$EXTERNAL_STORAGE`, then `/storage`; override with `ROMM_PRESET_ROOT`.
+- `update` is not supported: replace the binary by hand.
+
 ### Binary releases
 
 Prebuilt archives for Windows, Linux, and macOS are on the [Releases page](https://github.com/patricksmill/romm-cli/releases).

@@ -82,7 +82,7 @@ fn authenticated_redirect_policy() -> reqwest::redirect::Policy {
 impl RommClient {
     /// Construct a new client from the high-level [`Config`].
     pub fn new(config: &Config, verbose: bool) -> Result<Self, ApiError> {
-        let mut builder = HttpClient::builder().user_agent(http_user_agent());
+        let mut builder = crate::tls::http_client_builder().user_agent(http_user_agent());
         if config.auth.is_some() {
             builder = builder.redirect(authenticated_redirect_policy());
         }

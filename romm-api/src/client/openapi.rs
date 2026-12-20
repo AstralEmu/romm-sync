@@ -137,7 +137,7 @@ fn should_send_auth_to_openapi_url(url: &str, auth_origin: &str) -> bool {
 }
 
 fn openapi_http_client() -> Result<HttpClient, ApiError> {
-    Ok(HttpClient::builder()
+    Ok(crate::tls::http_client_builder()
         .user_agent(http_user_agent())
         .redirect(Policy::none())
         .build()?)

@@ -324,7 +324,8 @@ async fn fetch_github_releases(user_agent: &str) -> Result<Vec<GithubRelease>> {
         github_releases_list_api_url()
     });
 
-    let response = reqwest::Client::new()
+    let response = crate::tls::http_client_builder()
+        .build()?
         .get(api_url)
         .header(reqwest::header::USER_AGENT, user_agent)
         .send()
@@ -602,6 +603,8 @@ fn install_from_archive(
 }
 
 pub async fn check_for_update(ctx: UpdateContext) -> Result<UpdateStatus> {
+    // Never offer an update on a platform that has no release asset to install.
+    github_release_asset_key()?;
     let current_version = ctx.package_version.to_string();
 
     let latest_release = resolve_latest_component_release(ctx)
@@ -654,7 +657,7 @@ pub async fn apply_update(
     let archive_dir = self_update::TempDir::new().context("create temp download dir")?;
     let archive_path: PathBuf = archive_dir.path().join(&resolved.archive_name);
 
-    let client = reqwest::Client::new();
+    let client = crate::tls::http_client_builder().build()?;
 
     if interrupt.is_cancelled() {
         return Err(cancelled_error().into());

@@ -348,7 +348,7 @@ fn sidecar_download_path(save_path: &Path, suffix: &str) -> PathBuf {
 }
 
 fn download_http_client() -> Result<HttpClient, DownloadError> {
-    Ok(HttpClient::builder()
+    Ok(crate::tls::http_client_builder()
         .user_agent(http_user_agent())
         .redirect(Policy::none())
         .build()?)

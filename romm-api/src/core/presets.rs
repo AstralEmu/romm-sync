@@ -157,18 +157,52 @@ impl Preset {
             .find(|p| p.is_dir())
     }
 
-    /// [`Self::detect_root`] using the process environment (home, `/run/media/$USER`).
+    /// [`Self::detect_root`] trying each home in order, then removable media.
+    pub fn detect_root_in(
+        &self,
+        explicit: Option<&Path>,
+        env_override: Option<&str>,
+        homes: &[PathBuf],
+        media_base: Option<&Path>,
+    ) -> Option<PathBuf> {
+        homes
+            .iter()
+            .find_map(|h| self.detect_root(explicit, env_override, Some(h), None))
+            .or_else(|| self.detect_root(explicit, env_override, None, media_base))
+    }
+
+    /// [`Self::detect_root_in`] using the process environment.
     pub fn detect_root_from_env(&self, explicit: Option<&Path>) -> Option<PathBuf> {
-        let home = dirs::home_dir();
-        let media = std::env::var_os("USER")
-            .or_else(|| std::env::var_os("LOGNAME"))
-            .map(|u| PathBuf::from("/run/media").join(u));
-        self.detect_root(
+        self.detect_root_in(
             explicit,
             std::env::var(PRESET_ROOT_ENV).ok().as_deref(),
-            home.as_deref(),
-            media.as_deref(),
+            &home_dirs(),
+            media_base().as_deref(),
         )
+    }
+}
+
+/// Home directory; on Android also the shared storage, where emulators keep files.
+fn home_dirs() -> Vec<PathBuf> {
+    let home = dirs::home_dir();
+    #[cfg(target_os = "android")]
+    let shared = std::env::var_os("EXTERNAL_STORAGE").map(PathBuf::from);
+    #[cfg(not(target_os = "android"))]
+    let shared = None;
+    home.into_iter().chain(shared).collect()
+}
+
+/// Parent of the removable media mounts (SD card).
+fn media_base() -> Option<PathBuf> {
+    #[cfg(target_os = "android")]
+    {
+        Some(PathBuf::from("/storage"))
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        std::env::var_os("USER")
+            .or_else(|| std::env::var_os("LOGNAME"))
+            .map(|u| PathBuf::from("/run/media").join(u))
     }
 }
 
@@ -411,6 +445,24 @@ mod tests {
             Some(PathBuf::from("/y"))
         );
         assert_eq!(EMUDECK.detect_root(None, None, None, None), None);
+    }
+
+    #[test]
+    fn later_home_is_searched_before_media() {
+        let first = tmp("first");
+        let shared = tmp("shared");
+        let media = tmp("card");
+        fs::create_dir_all(shared.join("Emulation")).unwrap();
+        fs::create_dir_all(media.join("sd").join("Emulation")).unwrap();
+        let homes = [first, shared.clone()];
+        assert_eq!(
+            EMUDECK.detect_root_in(None, None, &homes, Some(&media)),
+            Some(shared.join("Emulation"))
+        );
+        assert_eq!(
+            EMUDECK.detect_root_in(None, None, &[], Some(&media)),
+            Some(media.join("sd").join("Emulation"))
+        );
     }
 
     #[test]
